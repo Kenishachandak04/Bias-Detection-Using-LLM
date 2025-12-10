@@ -1,0 +1,1 @@
+JSON SCHEMA (fields and allowed values):

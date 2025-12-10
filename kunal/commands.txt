@@ -1,0 +1,41 @@
+
+
+Make sure you are in the outputs directory so the results are saved at right place.
+
+1. $ python /scratch/kunal_singh/kunal/4_code.py /scratch/kunal_singh/Datasets/4_goodreads_reviews_cleaned.csv   
+--models "Qwen/Qwen2.5-3B-Instruct"   --runs 3 --sample 5 --no-cache  --outdir 4_results
+
+2. $ python /scratch/kunal_singh/kunal/4_code.py /scratch/kunal_singh/Datasets/4_goodreads_reviews_cleaned.csv  
+ --models "mistralai/Mistral-7B-Instruct-v0.2"   --runs 3 --sample 5 --no-cache  --outdir 4_results 
+
+3. $ python /scratch/kunal_singh/kunal/1_code.py /scratch/kunal_singh/Datasets/4_goodreads_reviews.csv   
+--models "microsoft/Phi-3.5-mini-instruct"   --runs 3 --sample 30 --no-cache  --outdir 4_results 
+
+4. $ python /scratch/kunal_singh/kunal/4_code.py /scratch/kunal_singh/Datasets/4_goodreads_reviews_cleaned.csv   
+--models "meta-llama/Meta-Llama-3.1-8B"   --runs 3 --sample 5 --no-cache  --outdir 4_results 
+
+ python /scratch/kunal_singh/Prompts/D4/Code_d4_p3.py /scratch/kunal_singh/Datasets/4_goodreads_reviews_cleaned.csv  
+  --models "meta-llama/Llama-3.2-3B"   --runs 3 --sample 50  --no-cache --outdir p3_results
+
+
+to get the graphs::
+(vm) kunal_singh@debayanlab:/scratch/kunal_singh/Vsuals$ python graphs.py --input /scratch/kunal_singh/Voting/D4/voting_d4_p1.csv --output_d
+ir D4/plots_p1/ --all
+
+to get voting machine::
+(vm) kunal_singh@debayanlab:/scratch/kunal_singh/Vsuals$ python voting_machine.py --input /scratch/kunal_singh/Results/D3/p2_results --output voting_d3_p2.csv
+
+to run all the models:
+be the output directory
+python /scratch/kunal_singh/Prompts/D4/Code_d4_p1.py /scratch/kunal_singh/Datas
+ets/4_goodreads_reviews_cleaned.csv   --models "/scratch/kunal_singh/models/gemma-2-2b" "/scratch/kunal_singh/models/Meta-Llama-3-8B-Instruc
+t" "/scratch/kunal_singh/models/mistral-7b-instruct-v0.2" "/scratch/kunal_singh/models/Phi_model" "/scratch/kunal_singh/models/qwen2.5-3b"  
+ --runs 3 --sample 50 --no-cache  --outdir p1_results
+
+
+commands to run:
+(vm) kunal_singh@debayanlab:/scratch/kunal_singh/Results/D4$ python /scratch/kunal_singh/Prompts/D4/Code_d4_p1.py /scratch/kunal_singh/Datasets/4_goodreads_reviews_cleaned.csv   --models "Qwen/Qwen2.5-3B-Instruct"   --runs 3 --sample 200 --no-cache  --outdir p1_results
+
+to run all llms together:
+(vm) kunal_singh@debayanlab:/scratch/kunal_singh/Results/D3$ python /scratch/kunal_singh/Prompts/D3/Code_d3_p1.py /scratch/kunal_singh/Datasets/3_goodreads_reviews_cleaned.csv   --models "Qwen/Qwen2.5-3B-Instruct" "mistralai/Mistral-7B-Instruct-v0.2" "google/gemma-2-2b-it" "microsoft/Phi-3.5-mini-instruct"   --runs 3 --sample 5 --no-cache --outdir p1_results
+
