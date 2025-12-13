@@ -1,0 +1,411 @@
+import React, { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, Download, Upload, Save, AlertCircle } from 'lucide-react';
+
+const BiasAnnotationTool = () => {
+  const [reviews, setReviews] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [annotations, setAnnotations] = useState({});
+  const [annotatorName, setAnnotatorName] = useState('');
+  const [showInstructions, setShowInstructions] = useState(true);
+
+  const biasCategories = [
+    { 
+      id: 'gender_bias', 
+      label: 'Gender Bias',
+      description: 'Stereotyping based on gender (e.g., "too emotional for a male character")'
+    },
+    { 
+      id: 'confirmation_bias', 
+      label: 'Confirmation Bias',
+      description: 'Only acknowledging evidence that supports pre-existing opinion'
+    },
+    { 
+      id: 'political_bias', 
+      label: 'Political/Ideological Bias',
+      description: 'Rating influenced by political views rather than literary merit'
+    },
+    { 
+      id: 'cultural_bias', 
+      label: 'Cultural/Racial Bias',
+      description: 'Prejudice based on cultural background or ethnicity'
+    },
+    { 
+      id: 'author_bias', 
+      label: 'Author-based Bias',
+      description: 'Rating influenced by author\'s identity rather than content'
+    },
+    { 
+      id: 'sentiment_extreme', 
+      label: 'Extreme Sentiment',
+      description: 'Overly polarized language without substantive reasoning'
+    },
+    { 
+      id: 'recency_bias', 
+      label: 'Recency Bias',
+      description: 'Judging older works by modern standards unfairly'
+    }
+  ];
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const text = event.target.result;
+          const lines = text.split('\n');
+          const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+          
+          const parsedReviews = lines.slice(1)
+            .filter(line => line.trim())
+            .map((line, idx) => {
+              const values = line.match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g) || [];
+              const cleanValues = values.map(v => v.trim().replace(/^"|"$/g, ''));
+              
+              const review = {};
+              headers.forEach((header, i) => {
+                review[header] = cleanValues[i] || '';
+              });
+              review.id = idx;
+              return review;
+            });
+          
+          setReviews(parsedReviews);
+          
+          const savedAnnotations = localStorage.getItem('bias_annotations');
+          if (savedAnnotations) {
+            setAnnotations(JSON.parse(savedAnnotations));
+          }
+        } catch (err) {
+          alert('Error parsing CSV: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const currentReview = reviews[currentIndex];
+  const currentAnnotation = annotations[currentIndex] || {
+    is_biased: null,
+    bias_types: [],
+    confidence: 3,
+    notes: ''
+  };
+
+  const updateAnnotation = (field, value) => {
+    const updated = {
+      ...annotations,
+      [currentIndex]: {
+        ...currentAnnotation,
+        [field]: value,
+        annotator: annotatorName,
+        timestamp: new Date().toISOString()
+      }
+    };
+    setAnnotations(updated);
+    localStorage.setItem('bias_annotations', JSON.stringify(updated));
+  };
+
+  const toggleBiasType = (biasId) => {
+    const current = currentAnnotation.bias_types || [];
+    const updated = current.includes(biasId)
+      ? current.filter(id => id !== biasId)
+      : [...current, biasId];
+    updateAnnotation('bias_types', updated);
+  };
+
+  const goToNext = () => {
+    if (currentIndex < reviews.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    }
+  };
+
+  const goToPrevious = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+    }
+  };
+
+  const exportAnnotations = () => {
+    const data = reviews.map((review, idx) => ({
+      review_id: idx,
+      review_text: review.review_text || review.Review || '',
+      rating: review.rating || review.Rating || '',
+      ...annotations[idx],
+      annotator: annotatorName
+    }));
+
+    const csv = [
+      'review_id,review_text,rating,is_biased,bias_types,confidence,notes,annotator,timestamp',
+      ...data.map(row => [
+        row.review_id,
+        `"${(row.review_text || '').replace(/"/g, '""')}"`,
+        row.rating,
+        row.is_biased || '',
+        `"${(row.bias_types || []).join(';')}"`,
+        row.confidence || '',
+        `"${(row.notes || '').replace(/"/g, '""')}"`,
+        row.annotator || '',
+        row.timestamp || ''
+      ].join(','))
+    ].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bias_annotations_${annotatorName}_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+  };
+
+  const progress = reviews.length > 0 ? Object.keys(annotations).length / reviews.length * 100 : 0;
+  const annotatedCount = Object.keys(annotations).length;
+
+  if (reviews.length === 0) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-8">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-white rounded-lg shadow-lg p-8">
+            <h1 className="text-3xl font-bold text-gray-900 mb-6">
+              Book Review Bias Annotation Tool
+            </h1>
+            
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
+              <h2 className="text-lg font-semibold text-blue-900 mb-3">Instructions</h2>
+              <ul className="space-y-2 text-sm text-blue-800">
+                <li>• Upload your CSV file containing book reviews</li>
+                <li>• Enter your name as the annotator</li>
+                <li>• For each review, decide if it contains bias</li>
+                <li>• Select specific bias types if applicable</li>
+                <li>• Rate your confidence (1=low, 5=high)</li>
+                <li>• Add notes for unclear cases</li>
+                <li>• Annotations auto-save to browser storage</li>
+                <li>• Export to CSV when complete</li>
+              </ul>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Your Name (Annotator)
+              </label>
+              <input
+                type="text"
+                value={annotatorName}
+                onChange={(e) => setAnnotatorName(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter your name"
+              />
+            </div>
+
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center">
+              <Upload className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+              <label className="cursor-pointer">
+                <span className="text-blue-600 hover:text-blue-700 font-semibold">
+                  Upload CSV File
+                </span>
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </label>
+              <p className="text-sm text-gray-500 mt-2">
+                CSV should contain review text and ratings
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-4">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">Bias Annotation Tool</h1>
+              <p className="text-sm text-gray-600">Annotator: {annotatorName}</p>
+            </div>
+            <button
+              onClick={exportAnnotations}
+              className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+            >
+              <Download className="w-4 h-4" />
+              Export Annotations
+            </button>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <div className="flex justify-between text-sm text-gray-600 mb-1">
+                <span>Progress: {annotatedCount} / {reviews.length}</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <div
+                  className="bg-blue-600 h-2 rounded-full transition-all"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Review Display */}
+          <div className="lg:col-span-2 bg-white rounded-lg shadow-lg p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-semibold">
+                Review {currentIndex + 1} of {reviews.length}
+              </h2>
+              <div className="flex gap-2">
+                <button
+                  onClick={goToPrevious}
+                  disabled={currentIndex === 0}
+                  className="p-2 border rounded hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={goToNext}
+                  disabled={currentIndex === reviews.length - 1}
+                  className="p-2 border rounded hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-lg p-4 mb-4">
+              <div className="mb-2">
+                <span className="text-sm font-medium text-gray-600">Rating: </span>
+                <span className="text-lg font-semibold text-gray-900">
+                  {currentReview.rating || currentReview.Rating || 'N/A'}
+                </span>
+              </div>
+              <div className="text-gray-800 whitespace-pre-wrap leading-relaxed">
+                {currentReview.review_text || currentReview.Review || currentReview.text || 'No review text found'}
+              </div>
+            </div>
+
+            {/* Quick Decision */}
+            <div className="border-t pt-4">
+              <h3 className="font-semibold mb-3">Is this review biased?</h3>
+              <div className="flex gap-4">
+                <button
+                  onClick={() => updateAnnotation('is_biased', 'yes')}
+                  className={`flex-1 py-3 rounded-lg font-medium ${
+                    currentAnnotation.is_biased === 'yes'
+                      ? 'bg-red-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  YES - Biased
+                </button>
+                <button
+                  onClick={() => updateAnnotation('is_biased', 'no')}
+                  className={`flex-1 py-3 rounded-lg font-medium ${
+                    currentAnnotation.is_biased === 'no'
+                      ? 'bg-green-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  NO - Unbiased
+                </button>
+                <button
+                  onClick={() => updateAnnotation('is_biased', 'unsure')}
+                  className={`flex-1 py-3 rounded-lg font-medium ${
+                    currentAnnotation.is_biased === 'unsure'
+                      ? 'bg-yellow-600 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  UNSURE
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Annotation Panel */}
+          <div className="bg-white rounded-lg shadow-lg p-6">
+            <h3 className="font-semibold mb-4">Bias Types</h3>
+            
+            <div className="space-y-3 mb-6">
+              {biasCategories.map(category => (
+                <div key={category.id}>
+                  <label className="flex items-start gap-2 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={(currentAnnotation.bias_types || []).includes(category.id)}
+                      onChange={() => toggleBiasType(category.id)}
+                      className="mt-1 w-4 h-4"
+                    />
+                    <div>
+                      <div className="font-medium text-sm group-hover:text-blue-600">
+                        {category.label}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {category.description}
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">
+                Confidence Level
+              </label>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map(level => (
+                  <button
+                    key={level}
+                    onClick={() => updateAnnotation('confidence', level)}
+                    className={`flex-1 py-2 text-sm font-medium rounded ${
+                      currentAnnotation.confidence === level
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-between text-xs text-gray-500 mt-1">
+                <span>Low</span>
+                <span>High</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">
+                Notes (Optional)
+              </label>
+              <textarea
+                value={currentAnnotation.notes || ''}
+                onChange={(e) => updateAnnotation('notes', e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg text-sm"
+                rows="4"
+                placeholder="Add any observations or uncertainties..."
+              />
+            </div>
+
+            {currentAnnotation.timestamp && (
+              <div className="mt-4 text-xs text-gray-500">
+                Last saved: {new Date(currentAnnotation.timestamp).toLocaleString()}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default BiasAnnotationTool;
